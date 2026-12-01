@@ -5,8 +5,13 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 const express = require("express");
 const cors = require("cors");
 const db = require("./db");
+
 const authRoutes = require("./routes/auth");
 const adminRoutes = require("./routes/admin");
+const categoriesRoutes = require("./routes/categories");
+const listingsRoutes = require("./routes/listings");
+const commentsRoutes = require("./routes/comments");
+const favoritesRoutes = require("./routes/favorites");
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -40,6 +45,20 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/categories", categoriesRoutes);
+app.use("/api/listings", listingsRoutes);
+app.use("/api/comments", commentsRoutes);
+app.use("/api/favorites", favoritesRoutes);
+
+// Bendras klaidų apdorojimas (pvz. per didelė arba netinkamo formato nuotrauka)
+app.use((err, req, res, next) => {
+  if (err) {
+    return res
+      .status(400)
+      .json({ error: err.message || "Netinkama užklausa." });
+  }
+  next();
+});
 
 app.listen(PORT, () => {
   console.log(`Serveris paleistas adresu: http://localhost:${PORT}`);
