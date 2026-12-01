@@ -1,67 +1,140 @@
-import { useEffect, useState } from 'react';
-import { apiRequest } from './api';
+import { useEffect, useState } from "react";
+import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import { apiRequest } from "./api";
+import HomePage from "./pages/HomePage";
+import AuthPage from "./pages/AuthPage";
+import ListingDetailPage from "./pages/ListingDetailPage";
+import ListingFormPage from "./pages/ListingFormPage";
+import DashboardPage from "./pages/DashboardPage";
+import AdminPage from "./pages/AdminPage";
 
 function App() {
-  const [health, setHealth] = useState(null);
-  const [error, setError] = useState('');
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
-    apiRequest('/health')
-      .then((data) => setHealth(data))
-      .catch(() =>
-        setError('Nepavyko pasiekti serverio. Patikrink, ar server/ aplanke paleista npm run dev.')
-      );
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setAuthChecked(true);
+      return;
+    }
+
+    apiRequest("/auth/me")
+      .then((data) => setUser(data.user))
+      .catch(() => {
+        localStorage.removeItem("token");
+        setUser(null);
+      })
+      .finally(() => setAuthChecked(true));
   }, []);
+
+  function handleAuthSuccess(token, loggedInUser) {
+    localStorage.setItem("token", token);
+    setUser(loggedInUser);
+  }
+
+  async function handleLogout() {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } catch {
+      // Ištriname žetoną naršyklėje
+    }
+    localStorage.removeItem("token");
+    setUser(null);
+    navigate("/");
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="container">
+        <p className="info-text">Kraunama...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
       <header className="navbar">
         <div className="container navbar-inner">
-          <div className="logo">
+          <Link to="/" className="logo">
             <span className="logo-dot" />
             Skelbimų aplikacija
-          </div>
-          <span className="pill">1 žingsnis: Paruoštas karkasas</span>
+          </Link>
+
+          <nav className="nav">
+            <Link to="/" className="nav-link">
+              Skelbimai
+            </Link>
+
+            {user ? (
+              <>
+                <Link to="/dashboard" className="nav-link">
+                  Mano sritis
+                </Link>
+                {user.role === "admin" && (
+                  <Link to="/admin" className="nav-link nav-admin">
+                    Administravimas
+                  </Link>
+                )}
+                <Link to="/create" className="btn btn-primary btn-sm">
+                  + Naujas
+                </Link>
+                <span className="user-email">{user.email}</span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="btn btn-outline btn-sm"
+                >
+                  Atsijungti
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="nav-link">
+                  Prisijungti
+                </Link>
+                <Link to="/register" className="btn btn-primary btn-sm">
+                  Registruotis
+                </Link>
+              </>
+            )}
+          </nav>
         </div>
       </header>
 
       <main className="container main-content">
-        <section className="card">
-          <h1>Pradinė struktūra ir duomenų bazė paruošta</h1>
-
-          {error && <p className="alert error">{error}</p>}
-
-          {!health && !error && <p className="info-text">Tikrinamas ryšys su serveriu...</p>}
-
-          {health && (
-            <>
-              <p className="alert success">{health.message}</p>
-              <div className="stats-grid">
-                <div className="stat-box">
-                  <span className="stat-label">Vartotojai</span>
-                  <strong className="stat-value">{health.counts.users}</strong>
-                </div>
-                <div className="stat-box">
-                  <span className="stat-label">Kategorijos</span>
-                  <strong className="stat-value">{health.counts.categories}</strong>
-                </div>
-                <div className="stat-box">
-                  <span className="stat-label">Skelbimai</span>
-                  <strong className="stat-value">{health.counts.listings}</strong>
-                </div>
-                <div className="stat-box">
-                  <span className="stat-label">Komentarai</span>
-                  <strong className="stat-value">{health.counts.comments}</strong>
-                </div>
-                <div className="stat-box">
-                  <span className="stat-label">Patikę</span>
-                  <strong className="stat-value">{health.counts.favorites}</strong>
-                </div>
-              </div>
-            </>
-          )}
-        </section>
+        <Routes>
+          <Route path="/" element={<HomePage user={user} />} />
+          <Route
+            path="/login"
+            element={
+              <AuthPage mode="login" onAuthSuccess={handleAuthSuccess} />
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <AuthPage mode="register" onAuthSuccess={handleAuthSuccess} />
+            }
+          />
+          <Route
+            path="/listings/:id"
+            element={<ListingDetailPage user={user} />}
+          />
+          <Route path="/create" element={<ListingFormPage user={user} />} />
+          <Route path="/edit/:id" element={<ListingFormPage user={user} />} />
+          <Route path="/dashboard" element={<DashboardPage user={user} />} />
+          <Route path="/admin" element={<AdminPage user={user} />} />
+        </Routes>
       </main>
+
+      <footer className="footer">
+        <div className="container footer-inner">
+          <span>Skelbimų interneto aplikacija</span>
+          <span>Node.js · SQLite · React SPA</span>
+        </div>
+      </footer>
     </div>
   );
 }
